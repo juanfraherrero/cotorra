@@ -1,0 +1,3 @@
+# kis repository settings. default_key is the key type suggested to new partners.
+version = 1
+default_key = "age"

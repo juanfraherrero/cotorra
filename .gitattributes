@@ -1,0 +1,27 @@
+# kis compares these files byte for byte: keep LF, also on Windows.
+.gitattributes text eol=lf
+.gitencrypt text eol=lf
+AGENTS.md text eol=lf
+.kis/** text eol=lf
+
+# >>> kis: generated from .gitencrypt, do not edit (run `kis sync`)
+.env filter=kis diff=kis merge=kis
+**/.env/** filter=kis diff=kis merge=kis
+.env.* filter=kis diff=kis merge=kis
+**/.env.*/** filter=kis diff=kis merge=kis
+.env.example !filter !diff !merge
+**/.env.example/** !filter !diff !merge
+.env.sample !filter !diff !merge
+**/.env.sample/** !filter !diff !merge
+.env.template !filter !diff !merge
+**/.env.template/** !filter !diff !merge
+.env*.local !filter !diff !merge
+**/.env*.local/** !filter !diff !merge
+VISION.md filter=kis diff=kis merge=kis
+**/VISION.md/** filter=kis diff=kis merge=kis
+.gitencrypt !filter !diff !merge
+.gitattributes !filter !diff !merge
+.gitignore !filter !diff !merge
+.kis/** !filter !diff !merge
+.kis/recipients.toml merge=union
+# <<< kis
