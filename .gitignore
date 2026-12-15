@@ -1,6 +1,6 @@
-.env
-.env.*
-!.env.example
+# .env files are committed encrypted by kis (see .gitencrypt).
+# Local ones hold a single developer's values and are never committed.
+.env*.local
 node_modules/
 dist/
 *.log
