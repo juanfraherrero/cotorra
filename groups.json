@@ -1,0 +1,27 @@
+[
+  {
+    "id": "ai",
+    "name": "AI",
+    "aliases": ["a i", "artificial intelligence"],
+    "sources": [
+      { "type": "rss", "name": "TechCrunch", "url": "https://techcrunch.com/category/artificial-intelligence/feed/", "lang": "en" },
+      { "type": "rss", "name": "The Verge", "url": "https://www.theverge.com/rss/ai-artificial-intelligence/index.xml", "lang": "en" },
+      { "type": "rss", "name": "OpenAI", "url": "https://openai.com/news/rss.xml", "lang": "en" }
+    ]
+  },
+  {
+    "id": "crypto",
+    "name": "Crypto",
+    "aliases": ["cripto", "cryptocurrency"],
+    "sources": [
+      { "type": "rss", "name": "Cointelegraph", "url": "https://cointelegraph.com/rss", "lang": "en" },
+      { "type": "rss", "name": "Decrypt", "url": "https://decrypt.co/feed", "lang": "en" }
+    ]
+  },
+  {
+    "id": "ship-ba",
+    "name": "Ship BA",
+    "aliases": ["ship b a", "shipba", "ship bay"],
+    "sources": [{ "type": "samples", "name": "Sample posts", "file": "samples/ship-ba.json" }]
+  }
+]
