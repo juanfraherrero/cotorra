@@ -27,6 +27,13 @@ let all = []; // Everything recent in the group, heard or not.
 let loading = false;
 let listening = false;
 
+// Reading `localStorage` itself can fail when the browser blocks it. Doing it
+// inside these calls lets Memory fall back to remembering this visit only.
+const storage = {
+  getItem: (key) => localStorage.getItem(key),
+  setItem: (key, value) => localStorage.setItem(key, value),
+};
+
 // ---- Groups and items
 
 async function getJson(path) {
@@ -37,7 +44,7 @@ async function getJson(path) {
 
 async function openGroup(id, { autoplay }) {
   group = groups.find((g) => g.id === id);
-  memory = new Memory(localStorage, id);
+  memory = new Memory(storage, id);
   all = [];
   loading = true;
   player.load([]);

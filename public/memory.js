@@ -7,12 +7,7 @@ export class Memory {
   constructor(storage, group, now = Date.now()) {
     this.storage = storage;
     this.key = `cotorra:${group}`;
-    let saved = null;
-    try {
-      saved = JSON.parse(storage.getItem(this.key));
-    } catch {
-      // Unreadable or blocked storage: start fresh.
-    }
+    const saved = this.#read();
     /** The first visit starts with the last 24 hours. */
     this.since = saved?.since ?? now - DAY;
     this.heard = new Set(saved?.heard ?? []);
@@ -20,6 +15,9 @@ export class Memory {
   }
 
   add(item) {
+    // Another tab may have saved since we last looked, so add to what's there.
+    this.heard = new Set([...this.heard, ...(this.#read()?.heard ?? [])]);
+    this.heard.delete(item.id); // Goes last: the oldest ones are forgotten first.
     this.heard.add(item.id);
     this.#save();
   }
@@ -27,6 +25,14 @@ export class Memory {
   /** In order, from the oldest one not heard yet up to the latest. */
   pending(items) {
     return items.filter((item) => !this.heard.has(item.id) && Date.parse(item.publishedAt) >= this.since);
+  }
+
+  #read() {
+    try {
+      return JSON.parse(this.storage.getItem(this.key));
+    } catch {
+      return null; // Unreadable or blocked storage: start fresh.
+    }
   }
 
   #save() {

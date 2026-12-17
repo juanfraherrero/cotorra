@@ -27,6 +27,8 @@ export function normalize(text) {
   return text.toLowerCase().replace(/’/g, "'").replace(/[^\p{L}\p{N}' ]+/gu, " ").replace(/\s+/g, " ").trim();
 }
 
+const findGroup = (name, groups) => groups.find((g) => [g.name, g.id, ...g.aliases].some((n) => normalize(n) === normalize(name)));
+
 /**
  * @returns {{action: string, text?: string, group?: string, addressed: boolean}}
  * `addressed` is true when the user said the name: "Cotorra, next".
@@ -46,8 +48,10 @@ export function decide(said, groups = []) {
   const rule = RULES.find(([, pattern]) => pattern.test(phrase));
   if (rule) return { action: rule[0], addressed };
 
-  const name = phrase.replace(/^(?:switch to|change to|go to|open|play|what's new in|what's happening (?:in|with|at)) /, "").replace(/^the | (?:group|radio|news)$/g, "");
-  const group = groups.find((g) => [g.name, g.id, ...g.aliases].some((n) => normalize(n) === name));
+  // The full name goes first: "World News" is a name, not "World" plus an extra word.
+  const name = phrase.replace(/^(?:switch to|change to|go to|open|play|what's new in|what's happening (?:in|with|at)) /, "");
+  const short = name.replace(/^the | (?:group|radio|news)$/g, "");
+  const group = findGroup(phrase, groups) ?? findGroup(name, groups) ?? findGroup(short, groups);
   if (group) return { action: "group", group: group.id, addressed };
 
   return { action: "unknown", addressed };

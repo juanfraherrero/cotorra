@@ -2,6 +2,7 @@ import { XMLParser } from "fast-xml-parser";
 import type { Item } from "../types.ts";
 
 const MAX_TEXT = 420;
+const MAX_BYTES = 10 * 1024 * 1024;
 
 // Entities are decoded by decode() below, so a hostile feed can't define its own.
 const parser = new XMLParser({
@@ -17,12 +18,25 @@ export async function fetchRss(source: { name: string; url: string; lang: string
     signal: AbortSignal.timeout(10_000),
   });
   if (!res.ok) throw new Error(`HTTP ${res.status}`);
-  return parseFeed(await res.text(), source);
+  return parseFeed(await readLimited(res), source, res.url);
 }
 
-/** Parses RSS 2.0 and Atom. */
-export function parseFeed(xml: string, source: { name: string; lang: string }): Item[] {
-  const doc = parser.parse(xml);
+/** Reads the body, giving up if it's too big to be a feed. */
+export async function readLimited(res: Response, max = MAX_BYTES): Promise<string> {
+  const chunks: Uint8Array[] = [];
+  let size = 0;
+  for await (const chunk of res.body ?? []) {
+    size += chunk.length;
+    if (size > max) throw new Error("feed is too big");
+    chunks.push(chunk);
+  }
+  return new TextDecoder().decode(Buffer.concat(chunks));
+}
+
+/** Parses RSS 2.0 and Atom. Relative links are resolved against `feedUrl`. */
+export function parseFeed(xml: string, source: { name: string; lang: string }, feedUrl?: string): Item[] {
+  const doc = parser.parse(escapeXhtml(xml));
+  const base = resolve(doc.feed?.["@_xml:base"], feedUrl);
   const entries: any[] = doc.rss?.channel?.item ?? doc.feed?.entry;
   if (!entries) {
     if (doc.rss?.channel || doc.feed) return [];
@@ -30,7 +44,7 @@ export function parseFeed(xml: string, source: { name: string; lang: string }): 
   }
   return entries.flatMap((entry) => {
     const title = clean(text(entry.title));
-    const url = link(entry);
+    const url = link(entry, base);
     const published = new Date(text(entry.pubDate) || text(entry.published) || text(entry.updated));
     if (!title || !url || Number.isNaN(published.getTime())) return [];
     const author = clean(text(entry["dc:creator"]) || text(entry.author?.name ?? entry.author));
@@ -51,22 +65,32 @@ export function parseFeed(xml: string, source: { name: string; lang: string }): 
   });
 }
 
+/** Turns Atom's inline XHTML into escaped HTML, which clean() already handles. */
+function escapeXhtml(xml: string): string {
+  return xml.replace(
+    /(<(title|summary)\b[^>]*\btype\s*=\s*["']xhtml["'][^>]*>)([\s\S]*?)(<\/\2\s*>)/g,
+    (_, open, _tag, body, close) => open + body.replace(/&/g, "&amp;").replace(/</g, "&lt;") + close,
+  );
+}
+
 function text(node: any): string {
   if (Array.isArray(node)) return text(node[0]);
   if (node && typeof node === "object") return text(node["#text"]);
   return node == null ? "" : String(node);
 }
 
-function link(entry: any): string | null {
+/** `href` as a full address, or `base` when there's no usable `href`. */
+function resolve(href: string | undefined, base: string | undefined): string | undefined {
+  return (href && URL.parse(decode(href).trim(), base)?.href) || base;
+}
+
+function link(entry: any, feedBase?: string): string | null {
   const links: any[] = entry.link ?? [];
   const alternate = links.find((l) => l?.["@_href"] && (l["@_rel"] ?? "alternate") === "alternate");
   const raw = decode(alternate?.["@_href"] ?? text(links)).trim();
-  try {
-    const url = new URL(raw);
-    return url.protocol === "https:" || url.protocol === "http:" ? url.href : null;
-  } catch {
-    return null;
-  }
+  if (!raw) return null;
+  const url = URL.parse(raw, resolve(alternate?.["@_xml:base"], resolve(entry["@_xml:base"], feedBase)));
+  return url?.protocol === "https:" || url?.protocol === "http:" ? url.href : null;
 }
 
 const NAMED: Record<string, string> = {

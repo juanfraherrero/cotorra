@@ -6,7 +6,7 @@ import { Memory } from "../public/memory.js";
 import { Player } from "../public/player.js";
 import { script, sentences } from "../public/script.js";
 import { arrange } from "../server/feed.ts";
-import { parseFeed } from "../server/sources/rss.ts";
+import { parseFeed, readLimited } from "../server/sources/rss.ts";
 
 const groups = [{ id: "ship-ba", name: "Ship BA", aliases: ["ship b a"] }, { id: "ai", name: "AI", aliases: [] }];
 const post = (id, extra = {}) => ({
@@ -26,6 +26,11 @@ test("understands everyday ways of asking", () => {
 
 test("switches groups by name", () => {
   for (const said of ["Ship BA", "switch to ship b a", "open AI", "What's happening in AI?"]) assert.equal(decide(said, groups).action, "group", said);
+});
+
+test("switches to groups whose name looks like a command word", () => {
+  const named = [{ id: "world-news", name: "World News", aliases: [] }, { id: "w", name: "The Open Radio", aliases: [] }];
+  for (const said of ["World News", "play world news", "The Open Radio"]) assert.equal(decide(said, named).action, "group", said);
 });
 
 test("keeps dictated words as they were said", () => {
@@ -127,6 +132,21 @@ test("memory: first visit covers 24 hours, then only what's new", () => {
   assert.deepEqual(new Memory(storage, "ai", now + 1000).pending(items).map((i) => i.id), ["b"]);
 });
 
+test("memory: two tabs don't erase each other, and blocked storage still works", () => {
+  const store = new Map();
+  const storage = { getItem: (k) => store.get(k) ?? null, setItem: (k, v) => store.set(k, v) };
+  const [one, two] = [new Memory(storage, "ai"), new Memory(storage, "ai")];
+  one.add(post("a"));
+  two.add(post("b"));
+  one.add(post("c"));
+  assert.deepEqual([...new Memory(storage, "ai").heard].sort(), ["a", "b", "c"]);
+
+  const denied = () => { throw new Error("denied"); };
+  const blocked = new Memory({ getItem: denied, setItem: denied }, "ai");
+  blocked.add(post("a"));
+  assert.deepEqual(blocked.pending([post("a"), post("b")]).map((i) => i.id), ["b"]);
+});
+
 const source = { name: "Feed", lang: "en" };
 
 test("reads RSS and Atom, and drops what isn't safe to link", () => {
@@ -141,6 +161,21 @@ test("reads RSS and Atom, and drops what isn't safe to link", () => {
      <link rel="alternate" href="https://a.test/2"/><published>2026-12-15T10:00:00Z</published></entry></feed>`, source);
   assert.deepEqual([atom[0].url, atom[0].author.name], ["https://a.test/2", "Bo"]);
   assert.throws(() => parseFeed("<html></html>", source));
+});
+
+test("Atom: relative links and XHTML text", () => {
+  const entry = (attrs, href) => `<entry ${attrs}><title type="xhtml"><div xmlns="http://www.w3.org/1999/xhtml">News <b>at</b> noon &amp; later</div></title>
+    <summary type="xhtml"><div>One <i>two</i> three.</div></summary><link href="${href}"/><updated>2026-12-15T10:00:00Z</updated></entry>`;
+  const read = (feed) => parseFeed(feed, source, "https://news.example/feed.xml").map((i) => i.url);
+  const [item] = parseFeed(`<feed>${entry("", "/stories/42")}</feed>`, source, "https://news.example/feed.xml");
+  assert.deepEqual([item.title, item.text, item.url], ["News at noon & later", "One two three.", "https://news.example/stories/42"]);
+  assert.deepEqual(read(`<feed xml:base="https://b.example/x/">${entry("", "1")}${entry('xml:base="y/"', "2")}</feed>`), ["https://b.example/x/1", "https://b.example/x/y/2"]);
+  assert.deepEqual(read(`<feed>${entry("", "")}${entry("", "javascript:alert(1)")}</feed>`), []);
+});
+
+test("gives up on feeds that are too big", async () => {
+  assert.equal(await readLimited(new Response("añb"), 4), "añb");
+  await assert.rejects(readLimited(new Response("12345"), 4), /too big/);
 });
 
 test("arranges items in time order, without repeats, old or future ones", () => {
