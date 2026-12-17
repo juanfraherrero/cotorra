@@ -28,7 +28,7 @@ h1, h2, p { margin: 0; }
 h1 { display: flex; align-items: center; gap: 8px; font-size: 1.5rem; }
 h2 { font-size: 1.1rem; }
 
-button, input[type="text"] { font: inherit; color: inherit; background: var(--card); border: 1px solid var(--line); border-radius: 999px; min-height: 44px; padding: 8px 16px; }
+button, input[type="text"], input[type="password"] { font: inherit; color: inherit; background: var(--card); border: 1px solid var(--line); border-radius: 999px; min-height: 44px; padding: 8px 16px; }
 button { cursor: pointer; }
 button:hover { border-color: var(--leaf); }
 :focus-visible { outline: 3px solid var(--beak); outline-offset: 2px; }
@@ -67,5 +67,17 @@ button:hover { border-color: var(--leaf); }
 #list a { color: var(--leaf); padding: 12px 4px; }
 #list [aria-current="true"] b { color: var(--leaf); font-weight: 700; }
 #list .heard b { color: var(--soft); }
+#accounts { margin-top: 28px; }
+#accounts p { color: var(--soft); font-size: 0.9rem; margin-top: 8px; overflow-wrap: anywhere; }
+#accounts a, #review a { color: var(--leaf); }
+#accounts #request-result { color: var(--beak); font-weight: 600; }
+.line { display: flex; gap: 8px; margin-top: 12px; }
+.line input { flex: 1; min-width: 0; }
+#review { margin-top: 20px; }
+#review h2 { margin-top: 24px; }
+#review ul { list-style: none; margin: 8px 0 0; padding: 0; }
+#review li { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; border-top: 1px solid var(--line); padding: 8px 0; }
+#review li span { flex: 1; color: var(--soft); }
+
 footer { margin-top: 28px; color: var(--soft); font-size: 0.85rem; }
 footer p + p { margin-top: 6px; }

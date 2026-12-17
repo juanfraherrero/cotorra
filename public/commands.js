@@ -44,6 +44,14 @@ export function decide(said, groups = []) {
     return { action, text: dictated[2].trim(), addressed };
   }
 
+  // "Add @name to Ship BA". The "@" or "an account" keeps ordinary talk out.
+  const suggested = request.match(/^(?:add|request|suggest) (?:an account|@(\w{1,15}))(?: to (.+))?$/i);
+  if (suggested) {
+    const to = suggested[2] && findGroup(suggested[2], groups);
+    if (suggested[2] && !to) return { action: "unknown", addressed };
+    return { action: "suggest", text: suggested[1] ?? "", ...(to && { group: to.id }), addressed };
+  }
+
   const phrase = normalize(request);
   const rule = RULES.find(([, pattern]) => pattern.test(phrase));
   if (rule) return { action: rule[0], addressed };

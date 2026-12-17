@@ -55,6 +55,17 @@
         </div>
         <ol id="list"></ol>
       </section>
+
+      <section id="accounts" aria-labelledby="accounts-title">
+        <h2 id="accounts-title">X accounts in this group</h2>
+        <p id="accounts-list"></p>
+        <form id="request" class="line">
+          <input id="handle" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="200" placeholder="@name" aria-label="X account to request" required />
+          <button>Request</button>
+        </form>
+        <p id="request-result" role="status"></p>
+        <p>Requests are reviewed before they're added. Posts from X aren't played yet: that's the next step.</p>
+      </section>
     </main>
 
     <footer>
