@@ -1,0 +1,7 @@
+[
+  { "id": "1", "minutesAgo": 190, "lang": "es", "author": { "name": "Lucía Ejemplo", "handle": "lucia_ejemplo" }, "text": "Llegamos al hackathon con una idea, dos notebooks y demasiado mate. Hoy salimos con algo funcionando." },
+  { "id": "2", "minutesAgo": 150, "lang": "en", "author": { "name": "Sam Sample", "handle": "sam_sample" }, "text": "Our whole plan for today: build one feature, make it work, and show it to a real person before lunch." },
+  { "id": "3", "minutesAgo": 110, "lang": "es", "author": { "name": "Tomás Prueba", "handle": "tomas_prueba" }, "text": "Consejo para la demo: empiecen por lo que el producto hace, no por cómo lo construyeron." },
+  { "id": "4", "minutesAgo": 60, "lang": "en", "author": { "name": "Dana Demo", "handle": "dana_demo" }, "text": "We deleted half of our code two hours before the deadline. The product got better." },
+  { "id": "5", "minutesAgo": 15, "lang": "es", "author": { "name": "Lucía Ejemplo", "handle": "lucia_ejemplo" }, "text": "¡Lo terminamos! Próxima parada: dormir. Gracias a toda la gente que se quedó a probarlo." }
+]

@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="color-scheme" content="light dark" />
+    <title>Cotorra</title>
+    <link rel="icon" href="/icon.svg" />
+    <link rel="stylesheet" href="/style.css" />
+    <script type="module" src="/app.js"></script>
+  </head>
+  <body>
+    <header>
+      <h1><img src="/icon.svg" alt="" width="36" height="36" />Cotorra</h1>
+      <nav id="groups" aria-label="Groups"></nav>
+    </header>
+
+    <main>
+      <section id="now" aria-label="Now playing">
+        <p id="status" role="status"></p>
+        <p id="credit"></p>
+        <h2 id="title"></h2>
+        <p id="text"></p>
+        <div id="actions" hidden>
+          <button data-do="open">Open</button>
+          <button data-do="like" data-x>Like</button>
+          <button data-do="reply" data-x>Reply</button>
+          <button data-do="quote" data-x>Quote</button>
+          <button data-do="save" data-x>Save</button>
+        </div>
+      </section>
+
+      <section id="dock" aria-label="Controls">
+        <p id="notice" role="alert" hidden></p>
+        <p id="voices" hidden></p>
+        <a id="blocked" target="_blank" rel="noopener" hidden></a>
+        <div id="controls">
+          <button data-do="previous" aria-label="Previous"><svg viewBox="0 0 24 24"><path d="M6 5h2.5v14H6zM19 5v14L9.5 12z" /></svg></button>
+          <button id="toggle" aria-label="Play"><svg viewBox="0 0 24 24"><path id="toggle-icon" d="M7 4v16l13-8z" /></svg></button>
+          <button data-do="next" aria-label="Next"><svg viewBox="0 0 24 24"><path d="M15.5 5H18v14h-2.5zM5 5v14l9.5-7z" /></svg></button>
+          <button data-do="repeat">Repeat</button>
+          <button id="talk">Talk</button>
+        </div>
+        <form id="command">
+          <input id="typed" type="text" autocomplete="off" placeholder="Or type: who wrote this?" aria-label="Type a command" />
+          <label><input id="handsfree" type="checkbox" /> Hands-free</label>
+        </form>
+        <p id="heard" aria-live="polite"></p>
+      </section>
+
+      <section aria-labelledby="list-title">
+        <div id="list-head">
+          <h2 id="list-title">Up next</h2>
+          <button data-do="restart">Start over</button>
+        </div>
+        <ol id="list"></ol>
+      </section>
+    </main>
+
+    <footer>
+      <p>Not affiliated with X. Likes, replies and quotes open on X, where you confirm them.</p>
+      <p>Voice commands use your browser's speech service, which may send audio to its maker (Microsoft, Google or Apple).</p>
+    </footer>
+  </body>
+</html>
