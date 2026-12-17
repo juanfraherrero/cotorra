@@ -1,6 +1,8 @@
 # .env files are committed encrypted by kis (see .gitencrypt).
 # Local ones hold a single developer's values and are never committed.
 .env*.local
+# People's requests: they belong to each running copy, not to the code.
+data/
 node_modules/
 dist/
 *.log

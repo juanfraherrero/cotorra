@@ -29,6 +29,7 @@ Press **Talk**, turn on **Hands-free**, or type it.
 | **Ask** | who wrote this?, what's the source?, help |
 | **Act** | open it, like it, repost it, save it, reply saying…, quote saying… |
 | **Switch** | the name of a group, such as "Crypto" |
+| **Suggest** | add @name to Ship BA |
 
 Cotorra never likes or posts by itself. It opens the original in a new tab and you confirm there. Liking, replying and quoting only work on posts from X.
 
@@ -37,6 +38,10 @@ In hands-free mode, use headphones. Without them it can hear itself; saying its 
 ## Groups
 
 Edit [`groups.json`](groups.json) to add groups and RSS or Atom news feeds, then restart.
+
+Anyone can request an X account for a group, at the bottom of the page. Nothing is added until the owner approves it. Approved accounts are listed, but their posts don't play until X is connected.
+
+To review requests, set `OWNER_KEY` in a file named `.env.local` to a long random text (at least 20 characters), restart, and open http://localhost:4321/review.html. Requests are saved in `data/accounts.json`, which isn't part of the repo.
 
 ## How it works
 
@@ -49,6 +54,9 @@ sources  →  time order  →  player  ←  decide()  ←  your voice
 |---|---|
 | `server/sources/` | Reads each source into the same format |
 | `server/feed.ts` | Merges a group's sources and puts them in order |
+| `server/accounts.ts` | Keeps the requested and approved X accounts |
+| `server/app.ts` | The web server and its API |
+| `public/review.js` | The owner's review page |
 | `public/player.js` | Plays, stops, repeats |
 | `public/commands.js` | Turns what you say into one action |
 | `public/voice.js` | The browser's voice and microphone |
@@ -58,7 +66,7 @@ Run the tests with `npm test`, and check types with `npm run check`.
 
 ## Privacy
 
-What you've heard is remembered only in your browser. Voice commands use the browser's own speech service, which may send audio to its maker.
+What you've heard is remembered only in your browser. Account requests are saved without who asked. Voice commands use the browser's own speech service, which may send audio to its maker.
 
 ## Working on this repo
 

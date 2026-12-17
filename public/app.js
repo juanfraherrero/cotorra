@@ -59,6 +59,8 @@ async function openGroup(id, { autoplay }) {
   loading = true;
   player.load([]);
   notice("");
+  $("accounts-list").textContent = "";
+  $("request-result").textContent = "";
   const opened = group;
   try {
     const { items, failed } = await getJson(`/api/groups/${id}/items`);
@@ -74,6 +76,7 @@ async function openGroup(id, { autoplay }) {
   loading = false;
   player.load(memory.pending(all));
   checkVoices();
+  showAccounts();
   if (!autoplay) return;
   if (player.items.length) return player.play();
   player.say(`You're up to date with ${group.name}.`);
@@ -93,6 +96,60 @@ async function refresh() {
   } catch {
     // Keep what we have and try again on the next round.
   }
+}
+
+// ---- X accounts
+
+async function showAccounts() {
+  const opened = group;
+  try {
+    const { accounts } = await getJson(`/api/groups/${opened.id}/accounts`);
+    if (opened !== group) return;
+    const links = accounts.map((handle) => {
+      const link = document.createElement("a");
+      link.href = `https://x.com/${handle}`;
+      link.target = "_blank";
+      link.rel = "noopener";
+      link.textContent = `@${handle}`;
+      return link;
+    });
+    $("accounts-list").replaceChildren(...(links.length ? links.flatMap((link, i) => (i ? [", ", link] : [link])) : ["None yet. Request the first one."]));
+  } catch {
+    if (opened === group) $("accounts-list").textContent = "Couldn't load the accounts right now.";
+  }
+}
+
+async function requestAccount() {
+  const opened = group;
+  const button = $("request").querySelector("button");
+  button.disabled = true;
+  let result;
+  try {
+    const res = await fetch(`/api/groups/${opened.id}/accounts`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ handle: $("handle").value }),
+    });
+    const data = await res.json();
+    if (!res.ok) result = data.error;
+    else {
+      result = data.approved ? `@${data.handle} is already in ${opened.name}.` : `Thanks. @${data.handle} is waiting for review.`;
+      $("handle").value = "";
+    }
+  } catch {
+    result = "Couldn't send the request. Check that Cotorra is running.";
+  }
+  button.disabled = false;
+  if (opened === group) $("request-result").textContent = result;
+}
+
+/** Fills in the form. The user checks the name and sends it: voice mishears names. */
+async function suggest({ text, group: id }) {
+  player.pause();
+  if (id && id !== group.id) await openGroup(id, { autoplay: false });
+  $("handle").value = text && `@${text}`;
+  $("request").scrollIntoView({ block: "center" });
+  $("handle").focus({ preventScroll: true });
 }
 
 // ---- Commands
@@ -121,6 +178,8 @@ function run(command, { resume = player.state === "playing" } = {}) {
       return player.play();
     case "group":
       return openGroup(command.group, { autoplay: true });
+    case "suggest":
+      return suggest(command);
     case "faster":
     case "slower":
       speech.rate = Math.min(2, Math.max(0.6, speech.rate + (command.action === "faster" ? 0.2 : -0.2)));
@@ -322,6 +381,11 @@ $("command").addEventListener("submit", (event) => {
   $("typed").value = "";
   heard(said);
   run(decide(said, groups));
+});
+
+$("request").addEventListener("submit", (event) => {
+  event.preventDefault();
+  requestAccount();
 });
 
 if (!BrowserEar.supported) {

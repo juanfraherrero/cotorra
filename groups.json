@@ -22,6 +22,7 @@
     "id": "ship-ba",
     "name": "Ship BA",
     "aliases": ["ship b a", "shipba", "ship bay"],
+    "accounts": ["shipbahackathon"],
     "sources": [{ "type": "samples", "name": "Sample posts", "file": "samples/ship-ba.json" }]
   }
 ]

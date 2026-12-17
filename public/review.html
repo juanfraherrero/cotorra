@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="color-scheme" content="light dark" />
+    <meta name="robots" content="noindex" />
+    <title>Review requests · Cotorra</title>
+    <link rel="icon" href="/icon.svg" />
+    <link rel="stylesheet" href="/style.css" />
+    <script type="module" src="/review.js"></script>
+  </head>
+  <body>
+    <header>
+      <h1><img src="/icon.svg" alt="" width="36" height="36" />Review requests</h1>
+    </header>
+    <main id="review">
+      <p id="notice" role="alert" hidden></p>
+      <form id="login" class="line">
+        <input id="key" type="password" autocomplete="current-password" placeholder="Owner key" aria-label="Owner key" required />
+        <button>Enter</button>
+      </form>
+      <div id="requests"></div>
+    </main>
+  </body>
+</html>

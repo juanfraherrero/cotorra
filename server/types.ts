@@ -25,4 +25,6 @@ export interface Group {
   name: string;
   aliases: string[];
   sources: SourceConfig[];
+  /** X accounts that are in the group from the start, without "@". */
+  accounts?: string[];
 }
