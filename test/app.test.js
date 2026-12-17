@@ -173,6 +173,12 @@ test("Atom: relative links and XHTML text", () => {
   assert.deepEqual(read(`<feed>${entry("", "")}${entry("", "javascript:alert(1)")}</feed>`), []);
 });
 
+test("RSS: relative links use the channel's base", () => {
+  const item = "<item><title>A</title><link>release</link><pubDate>Tue, 15 Dec 2026 10:00:00 +0000</pubDate></item>";
+  const [found] = parseFeed(`<rss><channel xml:base="https://a.test/articles/">${item}</channel></rss>`, source, "https://a.test/feeds/news.xml");
+  assert.equal(found.url, "https://a.test/articles/release");
+});
+
 test("gives up on feeds that are too big", async () => {
   assert.equal(await readLimited(new Response("añb"), 4), "añb");
   await assert.rejects(readLimited(new Response("12345"), 4), /too big/);

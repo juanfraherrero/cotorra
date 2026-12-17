@@ -28,10 +28,20 @@ let loading = false;
 let listening = false;
 
 // Reading `localStorage` itself can fail when the browser blocks it. Doing it
-// inside these calls lets Memory fall back to remembering this visit only.
+// inside these calls lets us fall back to remembering this visit only.
+const visit = new Map();
 const storage = {
-  getItem: (key) => localStorage.getItem(key),
-  setItem: (key, value) => localStorage.setItem(key, value),
+  getItem(key) {
+    try {
+      return localStorage.getItem(key) ?? visit.get(key) ?? null;
+    } catch {
+      return visit.get(key) ?? null;
+    }
+  },
+  setItem(key, value) {
+    visit.set(key, value);
+    localStorage.setItem(key, value);
+  },
 };
 
 // ---- Groups and items

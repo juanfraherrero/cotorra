@@ -36,7 +36,8 @@ export async function readLimited(res: Response, max = MAX_BYTES): Promise<strin
 /** Parses RSS 2.0 and Atom. Relative links are resolved against `feedUrl`. */
 export function parseFeed(xml: string, source: { name: string; lang: string }, feedUrl?: string): Item[] {
   const doc = parser.parse(escapeXhtml(xml));
-  const base = resolve(doc.feed?.["@_xml:base"], feedUrl);
+  const root = doc.feed ?? doc.rss;
+  const base = resolve(root?.channel?.["@_xml:base"], resolve(root?.["@_xml:base"], feedUrl));
   const entries: any[] = doc.rss?.channel?.item ?? doc.feed?.entry;
   if (!entries) {
     if (doc.rss?.channel || doc.feed) return [];
