@@ -2,13 +2,15 @@
 
 const DAY = 24 * 60 * 60_000;
 const KEEP = 500;
+const FIRST_ITEMS = 5;
 
 export class Memory {
   constructor(storage, group, now = Date.now()) {
     this.storage = storage;
     this.key = `cotorra:${group}`;
     const saved = this.#read();
-    /** The first visit starts with the last 24 hours. */
+    /** The first visit starts with the last 24 hours, or a bit before in quiet groups. */
+    this.first = !saved;
     this.since = saved?.since ?? now - DAY;
     this.heard = new Set(saved?.heard ?? []);
     this.#save();
@@ -24,6 +26,11 @@ export class Memory {
 
   /** In order, from the oldest one not heard yet up to the latest. */
   pending(items) {
+    if (this.first && items.length) {
+      this.first = false;
+      this.since = Math.min(this.since, Date.parse(items[Math.max(0, items.length - FIRST_ITEMS)].publishedAt));
+      this.#save();
+    }
     return items.filter((item) => !this.heard.has(item.id) && Date.parse(item.publishedAt) >= this.since);
   }
 

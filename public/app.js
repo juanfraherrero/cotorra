@@ -103,8 +103,9 @@ async function refresh() {
 async function showAccounts() {
   const opened = group;
   try {
-    const { accounts } = await getJson(`/api/groups/${opened.id}/accounts`);
+    const { accounts, playing } = await getJson(`/api/groups/${opened.id}/accounts`);
     if (opened !== group) return;
+    $("not-playing").hidden = playing;
     const links = accounts.map((handle) => {
       const link = document.createElement("a");
       link.href = `https://x.com/${handle}`;

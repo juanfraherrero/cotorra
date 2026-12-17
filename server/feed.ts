@@ -1,5 +1,6 @@
 import { fetchRss } from "./sources/rss.ts";
 import { readSamples } from "./sources/samples.ts";
+import type { XPosts } from "./sources/x.ts";
 import type { Group, Item, SourceConfig } from "./types.ts";
 
 const CACHE_MS = 5 * 60_000;
@@ -28,18 +29,23 @@ function readCached(source: SourceConfig): Promise<Item[]> {
   return items;
 }
 
-/** Recent items of a group, oldest first, plus the sources that couldn't be read. */
-export async function groupItems(group: Group): Promise<{ items: Item[]; failed: string[] }> {
-  const results = await Promise.allSettled(group.sources.map(readCached));
+/**
+ * Recent items of a group, oldest first, plus the sources that couldn't be read.
+ * Sample posts stand in for X, so they're left out once there are real ones.
+ */
+export async function groupItems(group: Group, x?: Promise<XPosts>): Promise<{ items: Item[]; failed: string[] }> {
+  const sources = x ? group.sources.filter((s) => s.type !== "samples") : group.sources;
+  const [results, posts] = await Promise.all([Promise.allSettled(sources.map(readCached)), x]);
   const failed: string[] = [];
   const found = results.flatMap((result, i) => {
     if (result.status === "fulfilled") return result.value;
-    const name = group.sources[i]!.name;
+    const name = sources[i]!.name;
     console.error(`${group.id}: could not read ${name}:`, result.reason?.message ?? result.reason);
     failed.push(name);
     return [];
   });
-  return { items: arrange(found), failed };
+  if (posts?.problem) failed.push(posts.problem);
+  return { items: arrange([...found, ...(posts?.items ?? [])]), failed };
 }
 
 /** Time order for now. A smarter ranking would replace this function. */

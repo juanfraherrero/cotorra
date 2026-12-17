@@ -74,9 +74,11 @@ $("login").addEventListener("submit", async (event) => {
   key = $("key").value.trim();
   try {
     groups = await call("/api/groups");
-    const { requests } = await call("/api/requests");
+    const { requests, spending } = await call("/api/requests");
     $("login").hidden = true;
     $("key").value = "";
+    $("spending").hidden = !spending;
+    if (spending) $("spending").textContent = `Reading X this month: about $${spending.spent.toFixed(2)} of $${spending.budget.toFixed(2)}`;
     render(requests);
   } catch (error) {
     notice(error.message);
