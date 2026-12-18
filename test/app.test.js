@@ -10,8 +10,10 @@ import { Player } from "../public/player.js";
 import { script, sentences } from "../public/script.js";
 import { Accounts, parseHandle } from "../server/accounts.ts";
 import { createApp } from "../server/app.ts";
-import { arrange } from "../server/feed.ts";
+import { openDb } from "../server/db.ts";
+import { arrange, Feed } from "../server/feed.ts";
 import { parseFeed, readLimited } from "../server/sources/rss.ts";
+import { Store } from "../server/store.ts";
 
 const groups = [{ id: "ship-ba", name: "Ship BA", aliases: ["ship b a"] }, { id: "ai", name: "AI", aliases: [] }];
 const post = (id, extra = {}) => ({
@@ -214,31 +216,35 @@ test("understands handles and links, and nothing else", () => {
 });
 
 const shipBa = [{ id: "ship-ba", name: "Ship BA", aliases: [], accounts: ["Seed"], sources: [] }, { id: "ai", name: "AI", aliases: [], sources: [] }];
-const tempFile = () => join(mkdtempSync(join(tmpdir(), "cotorra-")), "data", "accounts.json");
+const tempFile = () => join(mkdtempSync(join(tmpdir(), "cotorra-")), "data", "cotorra.db");
 
 test("accounts: requests survive a restart, and decisions stick", () => {
   const file = tempFile();
-  const first = new Accounts(file, shipBa);
+  const db = openDb(file);
+  const first = new Accounts(db, shipBa);
   assert.equal(first.request("ship-ba", "ada_l"), "pending");
   assert.equal(first.request("ship-ba", "ADA_L"), "pending");
   assert.deepEqual(first.approved("ship-ba"), ["Seed"]);
   assert.ok(first.decide("ship-ba", "Ada_l", "approved"));
   assert.ok(first.decide("ship-ba", "seed", "rejected"));
   assert.ok(!first.decide("ai", "ada_l", "approved"), "each group is separate");
-  const second = new Accounts(file, shipBa);
+  db.close();
+  const second = new Accounts(openDb(file), shipBa);
   assert.deepEqual(second.approved("ship-ba"), ["ada_l"], "a removed starting account stays removed");
   assert.equal(second.request("ship-ba", "seed"), "rejected");
 });
 
-test("accounts: a damaged file is never overwritten", () => {
-  const file = join(mkdtempSync(join(tmpdir(), "cotorra-")), "accounts.json");
-  writeFileSync(file, "[{");
-  assert.throws(() => new Accounts(file, shipBa));
-  assert.equal(readFileSync(file, "utf8"), "[{");
+test("database: a damaged file is never overwritten", () => {
+  const file = join(mkdtempSync(join(tmpdir(), "cotorra-")), "cotorra.db");
+  const damaged = "not a database ".repeat(100);
+  writeFileSync(file, damaged);
+  assert.throws(() => openDb(file));
+  assert.equal(readFileSync(file, "utf8"), damaged);
 });
 
 async function serve(t, ownerKey) {
-  const server = createApp({ groups: shipBa, accounts: new Accounts(tempFile(), shipBa), ownerKey });
+  const db = openDb(":memory:");
+  const server = createApp({ groups: shipBa, accounts: new Accounts(db, shipBa), feed: new Feed(new Store(db)), ownerKey });
   await new Promise((r) => server.listen(0, "127.0.0.1", r));
   t.after(() => server.close());
   return async (path, body, headers = {}) => {

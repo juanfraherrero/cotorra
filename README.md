@@ -41,7 +41,7 @@ Edit [`groups.json`](groups.json) to add groups and RSS or Atom news feeds, then
 
 Anyone can request an X account for a group, at the bottom of the page. Nothing is added until the owner approves it.
 
-To review requests, set `OWNER_KEY` in a file named `.env.local` to a long random text (at least 20 characters), restart, and open http://localhost:4321/review.html. Requests are saved in `data/accounts.json`, which isn't part of the repo.
+To review requests, set `OWNER_KEY` in a file named `.env.local` to a long random text (at least 20 characters), restart, and open http://localhost:4321/review.html. Requests are saved in the database, which isn't part of the repo.
 
 ## Connect X
 
@@ -49,19 +49,21 @@ Get a Bearer Token from the [X developer console](https://console.x.com), add it
 
 X charges for each post read. Cotorra stops at $10 a month; change it with `X_MONTHLY_BUDGET_USD`. Set a limit in X's console too, since that's the one that decides what you pay. Posts are read only when somebody opens a group, and shared by all listeners.
 
-Posts are kept for up to 3 days in `data/x.json`, and read again every day so the ones deleted on X disappear here too.
+Posts are kept for up to 3 days, and read again every day so the ones deleted on X disappear here too.
 
 ## How it works
 
 ```
-sources  →  time order  →  player  ←  decide()  ←  your voice
-(server)     (server)     (browser)   (browser)
+sources  →  database  →  time order  →  player  ←  decide()  ←  your voice
+(server)     (server)     (server)      (browser)   (browser)
 ```
 
 | File | What it does |
 |---|---|
 | `server/sources/` | Reads each source into the same format |
-| `server/feed.ts` | Merges a group's sources and puts them in order |
+| `server/feed.ts` | Saves what's new, then puts a group's posts in order |
+| `server/db.ts` | The database tables |
+| `server/store.ts` | Saves, finds and deletes posts |
 | `server/accounts.ts` | Keeps the requested and approved X accounts |
 | `server/app.ts` | The web server and its API |
 | `public/review.js` | The owner's review page |
@@ -69,6 +71,8 @@ sources  →  time order  →  player  ←  decide()  ←  your voice
 | `public/commands.js` | Turns what you say into one action |
 | `public/voice.js` | The browser's voice and microphone |
 | `public/links.js` | Links that open actions on X |
+
+Opening a group reads what's new from its sources, at most every 5 minutes, and saves it in one SQLite file, `data/cotorra.db`. Everyone is served from there. Each post keeps the date it was published, first read and last checked, and the date it was added to each group.
 
 Run the tests with `npm test`, and check types with `npm run check`.
 

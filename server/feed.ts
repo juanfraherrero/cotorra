@@ -1,51 +1,59 @@
 import { fetchRss } from "./sources/rss.ts";
 import { readSamples } from "./sources/samples.ts";
-import type { XPosts } from "./sources/x.ts";
-import type { Group, Item, SourceConfig } from "./types.ts";
+import type { X } from "./sources/x.ts";
+import { KEEP, xSource, type Store } from "./store.ts";
+import type { Group, Item, NewsSource } from "./types.ts";
 
-const CACHE_MS = 5 * 60_000;
-const MAX_AGE_MS = 3 * 24 * 60 * 60_000;
+const CHECK_EVERY = 5 * 60_000;
 const MAX_ITEMS = 60;
 
-// Adding a source means adding a line here and its type in types.ts.
-function read(source: SourceConfig): Promise<Item[]> {
-  switch (source.type) {
-    case "rss":
-      return fetchRss(source);
-    case "samples":
-      return readSamples(source);
-  }
-}
-
-const cache = new Map<SourceConfig, { at: number; items: Promise<Item[]> }>();
-
-// Every listener shares the same read, so more listeners don't mean more requests.
-function readCached(source: SourceConfig): Promise<Item[]> {
-  const hit = cache.get(source);
-  if (hit && Date.now() - hit.at < CACHE_MS) return hit.items;
-  const items = read(source);
-  cache.set(source, { at: Date.now(), items });
-  items.catch(() => cache.delete(source));
-  return items;
-}
-
 /**
- * Recent items of a group, oldest first, plus the sources that couldn't be read.
- * Sample posts stand in for X, so they're left out once there are real ones.
+ * What each group plays. New posts are saved in the database first, and
+ * everyone is served from there, so more listeners don't mean more reads.
  */
-export async function groupItems(group: Group, x?: Promise<XPosts>): Promise<{ items: Item[]; failed: string[] }> {
-  const sources = x ? group.sources.filter((s) => s.type !== "samples") : group.sources;
-  const [results, posts] = await Promise.all([Promise.allSettled(sources.map(readCached)), x]);
-  const failed: string[] = [];
-  const found = results.flatMap((result, i) => {
-    if (result.status === "fulfilled") return result.value;
-    const name = sources[i]!.name;
-    console.error(`${group.id}: could not read ${name}:`, result.reason?.message ?? result.reason);
-    failed.push(name);
-    return [];
-  });
-  if (posts?.problem) failed.push(posts.problem);
-  return { items: arrange([...found, ...(posts?.items ?? [])]), failed };
+export class Feed {
+  readonly x: X | undefined;
+  #store: Store;
+  #reading = new Map<string, Promise<string | null>>();
+
+  /** Without `x`, groups play only news and sample posts. */
+  constructor(store: Store, x?: X) {
+    this.#store = store;
+    this.x = x;
+  }
+
+  /** Recent items of a group, oldest first, plus the sources that couldn't be read. */
+  async items(group: Group, handles: string[]): Promise<{ items: Item[]; failed: string[] }> {
+    const news = group.sources.filter((s) => s.type === "rss");
+    const problems = await Promise.all([...news.map((s) => this.#readNews(s)), this.x?.refresh(handles)]);
+    const ids = [...news.map((s) => s.url), ...(this.x ? handles.map(xSource) : [])];
+    const items = this.#store.topicItems(group.id, ids, Date.now());
+    if (!this.x) {
+      // Invented posts stand in for X. They aren't saved.
+      for (const source of group.sources) if (source.type === "samples") items.push(...(await readSamples(source)));
+    }
+    return { items: arrange(items), failed: problems.filter((p) => p != null) };
+  }
+
+  /** Saves what's new in a news feed. Returns its name if it couldn't be read. */
+  #readNews(source: NewsSource): Promise<string | null> {
+    const [saved] = this.#store.sources("news", [source.url]);
+    if (saved!.checked_at && Date.now() - Date.parse(saved!.checked_at) < CHECK_EVERY) return Promise.resolve(null);
+    const reading = this.#reading.get(source.url);
+    if (reading) return reading;
+    const read = fetchRss(source)
+      .then((items) => {
+        this.#store.savePosts([source.url], items.map((item) => ({ source: source.url, item })), Date.now());
+        return null;
+      })
+      .catch((error) => {
+        console.error(`Could not read ${source.name}:`, error?.message ?? error);
+        return source.name;
+      })
+      .finally(() => this.#reading.delete(source.url));
+    this.#reading.set(source.url, read);
+    return read;
+  }
 }
 
 /** Time order for now. A smarter ranking would replace this function. */
@@ -54,7 +62,7 @@ export function arrange(items: Item[], now = Date.now()): Item[] {
   return [...unique.values()]
     .filter((item) => {
       const at = Date.parse(item.publishedAt);
-      return at <= now && now - at <= MAX_AGE_MS;
+      return at <= now && now - at <= KEEP;
     })
     .sort((a, b) => Date.parse(a.publishedAt) - Date.parse(b.publishedAt))
     .slice(-MAX_ITEMS);

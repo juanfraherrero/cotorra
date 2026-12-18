@@ -18,7 +18,7 @@ export async function fetchRss(source: { name: string; url: string; lang: string
     signal: AbortSignal.timeout(10_000),
   });
   if (!res.ok) throw new Error(`HTTP ${res.status}`);
-  return parseFeed(await readLimited(res), source, res.url);
+  return parseFeed(await readLimited(res), source, res.url || source.url);
 }
 
 /** Reads the body, giving up if it's too big to be a feed. */
