@@ -53,6 +53,8 @@ Posts are kept for up to 3 days, and read again every day so the ones deleted on
 
 ## How it works
 
+The details are in [docs/architecture.md](docs/architecture.md), split into the [producer](docs/producer.md), which gets and saves posts, and the [consumer](docs/consumer.md), which plays them.
+
 ```
 sources  →  database  →  time order  →  player  ←  decide()  ←  your voice
 (server)     (server)     (server)      (browser)   (browser)
