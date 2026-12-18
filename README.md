@@ -6,11 +6,11 @@ Cotorra reads the latest from the groups you care about, so you can listen inste
 
 Named after the *cotorra argentina*, a parrot that never shuts up.
 
-> **Status:** early version. The AI and Crypto groups read real news. Ship BA uses **invented sample posts** until X is connected.
+> **Status:** early version. The AI and Crypto groups read real news. Ship BA reads real posts if you [connect X](#connect-x), and **invented sample posts** if you don't.
 
 ## Run it
 
-You need [Node.js](https://nodejs.org) 24 or newer. No API keys.
+You need [Node.js](https://nodejs.org) 24 or newer. No API keys needed.
 
 ```sh
 npm install
@@ -39,9 +39,17 @@ In hands-free mode, use headphones. Without them it can hear itself; saying its 
 
 Edit [`groups.json`](groups.json) to add groups and RSS or Atom news feeds, then restart.
 
-Anyone can request an X account for a group, at the bottom of the page. Nothing is added until the owner approves it. Approved accounts are listed, but their posts don't play until X is connected.
+Anyone can request an X account for a group, at the bottom of the page. Nothing is added until the owner approves it.
 
 To review requests, set `OWNER_KEY` in a file named `.env.local` to a long random text (at least 20 characters), restart, and open http://localhost:4321/review.html. Requests are saved in `data/accounts.json`, which isn't part of the repo.
+
+## Connect X
+
+Get a Bearer Token from the [X developer console](https://console.x.com), add it to `.env` as `X_BEARER_TOKEN=...`, and restart. Posts from each group's approved accounts then play with the news, without reposts and replies.
+
+X charges for each post read. Cotorra stops at $10 a month; change it with `X_MONTHLY_BUDGET_USD`. Set a limit in X's console too, since that's the one that decides what you pay. Posts are read only when somebody opens a group, and shared by all listeners.
+
+Posts are kept for up to 3 days in `data/x.json`, and read again every day so the ones deleted on X disappear here too.
 
 ## How it works
 

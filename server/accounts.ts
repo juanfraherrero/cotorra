@@ -1,5 +1,4 @@
-import { mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
-import { dirname } from "node:path";
+import { readJsonFile, writeJsonFile } from "./json-file.ts";
 import type { Group } from "./types.ts";
 
 export type Status = "pending" | "approved" | "rejected";
@@ -32,7 +31,7 @@ export class Accounts {
 
   constructor(file: string, groups: Group[]) {
     this.#file = file;
-    this.#all = read(file);
+    this.#all = readJsonFile<AccountRequest[]>(file) ?? [];
     // Accounts in groups.json start approved. They can still be removed later.
     for (const { id, accounts = [] } of groups) {
       for (const handle of accounts) {
@@ -70,25 +69,10 @@ export class Accounts {
     return this.#all.find((a) => a.group === group && a.handle.toLowerCase() === handle.toLowerCase());
   }
 
-  /** Writes a new file and swaps it in, so a crash can't leave half a file. */
   #save(all: AccountRequest[]) {
-    mkdirSync(dirname(this.#file), { recursive: true });
-    writeFileSync(`${this.#file}.tmp`, JSON.stringify(all, null, 2));
-    renameSync(`${this.#file}.tmp`, this.#file);
+    writeJsonFile(this.#file, all);
     this.#all = all;
   }
 }
 
 const now = () => new Date().toISOString();
-
-function read(file: string): AccountRequest[] {
-  let text: string;
-  try {
-    text = readFileSync(file, "utf8");
-  } catch (error) {
-    if ((error as NodeJS.ErrnoException).code === "ENOENT") return [];
-    throw error;
-  }
-  // A damaged file stops the server here, instead of being overwritten.
-  return JSON.parse(text);
-}

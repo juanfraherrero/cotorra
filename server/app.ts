@@ -4,6 +4,7 @@ import { createServer, type IncomingMessage, type Server } from "node:http";
 import { extname } from "node:path";
 import { parseHandle, type Accounts } from "./accounts.ts";
 import { groupItems } from "./feed.ts";
+import type { X } from "./sources/x.ts";
 import type { Group } from "./types.ts";
 
 const root = new URL("../", import.meta.url);
@@ -27,8 +28,8 @@ class Refused extends Error {
   }
 }
 
-/** `ownerKey` opens the review page. Without it, nobody can review. */
-export function createApp({ groups, accounts, ownerKey }: { groups: Group[]; accounts: Accounts; ownerKey?: string }): Server {
+/** Without `x`, groups play only news and sample posts. `ownerKey` opens the review page. Without it, nobody can review. */
+export function createApp({ groups, accounts, x, ownerKey }: { groups: Group[]; accounts: Accounts; x?: X; ownerKey?: string }): Server {
   const allowed = limiter(REQUESTS_PER_HOUR, HOUR);
 
   const findGroup = (id: unknown) => {
@@ -43,8 +44,11 @@ export function createApp({ groups, accounts, ownerKey }: { groups: Group[]; acc
     }
 
     const [, id, what] = path.match(/^\/api\/groups\/([\w-]+)\/(items|accounts)$/) ?? [];
-    if (what === "items" && method === "GET") return groupItems(findGroup(id));
-    if (what === "accounts" && method === "GET") return { accounts: accounts.approved(findGroup(id).id) };
+    if (what === "items" && method === "GET") {
+      const group = findGroup(id);
+      return groupItems(group, x?.posts(group.id, accounts.approved(group.id)));
+    }
+    if (what === "accounts" && method === "GET") return { accounts: accounts.approved(findGroup(id).id), playing: Boolean(x) };
     if (what === "accounts" && method === "POST") {
       const group = findGroup(id);
       const handle = parseHandle((await readJson(req)).handle);
@@ -58,7 +62,7 @@ export function createApp({ groups, accounts, ownerKey }: { groups: Group[]; acc
 
     if (path === "/api/requests") {
       checkOwner(req, ownerKey);
-      if (method === "GET") return { requests: accounts.list() };
+      if (method === "GET") return { requests: accounts.list(), spending: x?.spending ?? null };
       if (method === "POST") {
         const { group, handle, status } = await readJson(req);
         if (typeof handle !== "string" || (status !== "approved" && status !== "rejected")) throw new Refused(400, "Bad request.");

@@ -130,11 +130,18 @@ test("memory: first visit covers 24 hours, then only what's new", () => {
   const storage = { getItem: (k) => store.get(k) ?? null, setItem: (k, v) => store.set(k, v) };
   const now = Date.now();
   const at = (hours) => new Date(now - hours * 3_600_000).toISOString();
-  const items = [post("old", { publishedAt: at(30) }), post("a", { publishedAt: at(5) }), post("b", { publishedAt: at(1) })];
+  const items = [post("old", { publishedAt: at(30) }), ...["c", "d", "e"].map((id) => post(id, { publishedAt: at(6) })), post("a", { publishedAt: at(5) }), post("b", { publishedAt: at(1) })];
   const first = new Memory(storage, "ai", now);
-  assert.deepEqual(first.pending(items).map((i) => i.id), ["a", "b"]);
-  first.add(items[1]);
+  assert.deepEqual(first.pending(items).map((i) => i.id), ["c", "d", "e", "a", "b"]);
+  for (const item of items.slice(1, 5)) first.add(item);
   assert.deepEqual(new Memory(storage, "ai", now + 1000).pending(items).map((i) => i.id), ["b"]);
+});
+
+test("memory: a quiet group still starts with something", () => {
+  const items = [post("a", { publishedAt: new Date(Date.now() - 60 * 3_600_000).toISOString() })];
+  const storage = { getItem: () => null, setItem() {} };
+  const memory = new Memory(storage, "quiet");
+  assert.deepEqual([memory.pending([]).length, memory.pending(items).length, memory.pending(items).length], [0, 1, 1]);
 });
 
 test("memory: two tabs don't erase each other, and blocked storage still works", () => {
@@ -249,7 +256,7 @@ test("API: anyone can ask, only the owner decides", async (t) => {
   const owner = { authorization: "Bearer a-long-owner-key-for-tests" };
   const path = "/api/groups/ship-ba/accounts";
   assert.deepEqual(await call(path, { handle: "@ada_l" }), [200, { handle: "ada_l", approved: false }]);
-  assert.deepEqual(await call(path), [200, { accounts: ["Seed"] }], "waiting requests aren't public");
+  assert.deepEqual(await call(path), [200, { accounts: ["Seed"], playing: false }], "waiting requests aren't public");
 
   const approve = { group: "ship-ba", handle: "ada_l", status: "approved" };
   for (const headers of [{}, { authorization: "Bearer wrong" }]) {
