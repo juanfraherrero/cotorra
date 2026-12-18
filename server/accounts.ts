@@ -1,4 +1,4 @@
-import { readJsonFile, writeJsonFile } from "./json-file.ts";
+import type { DatabaseSync } from "node:sqlite";
 import type { Group } from "./types.ts";
 
 export type Status = "pending" | "approved" | "rejected";
@@ -24,54 +24,51 @@ export function parseHandle(input: unknown): string | null {
   return input.trim().match(/^@?(\w{1,15})$/)?.[1] ?? null;
 }
 
-/** Keeps requests in one JSON file. Only one server may use the file at a time. */
+/** Which X accounts each group has, and which ones are waiting. */
 export class Accounts {
-  #file: string;
-  #all: AccountRequest[];
+  #db: DatabaseSync;
 
-  constructor(file: string, groups: Group[]) {
-    this.#file = file;
-    this.#all = readJsonFile<AccountRequest[]>(file) ?? [];
+  constructor(db: DatabaseSync, groups: Group[]) {
+    this.#db = db;
+    const topic = db.prepare("INSERT INTO topics VALUES (?, ?) ON CONFLICT (id) DO UPDATE SET name = excluded.name");
     // Accounts in groups.json start approved. They can still be removed later.
-    for (const { id, accounts = [] } of groups) {
-      for (const handle of accounts) {
-        if (!this.#find(id, handle)) this.#all.push({ group: id, handle, status: "approved", requestedAt: now(), decidedAt: now() });
-      }
+    const account = db.prepare("INSERT INTO topic_accounts VALUES (?, ?, 'approved', ?, ?) ON CONFLICT DO NOTHING");
+    for (const { id, name, accounts = [] } of groups) {
+      topic.run(id, name);
+      for (const handle of accounts) account.run(id, handle, now(), now());
     }
   }
 
   approved(group: string): string[] {
-    return this.#all.filter((a) => a.group === group && a.status === "approved").map((a) => a.handle);
+    return this.#db
+      .prepare("SELECT handle FROM topic_accounts WHERE topic_id = ? AND status = 'approved' ORDER BY decided_at, rowid")
+      .all(group)
+      .map((row) => String(row.handle));
   }
 
   list(): AccountRequest[] {
-    return this.#all;
+    return this.#db
+      .prepare(`SELECT topic_id AS "group", handle, status, requested_at AS requestedAt, decided_at AS decidedAt
+        FROM topic_accounts ORDER BY requested_at, rowid`)
+      .all() as unknown as AccountRequest[];
   }
 
   /** Asking twice changes nothing. Returns "full" when too many are waiting. */
   request(group: string, handle: string): Status | "full" {
-    const known = this.#find(group, handle);
-    if (known) return known.status;
-    if (this.#all.filter((a) => a.group === group && a.status === "pending").length >= MAX_PENDING) return "full";
-    this.#save([...this.#all, { group, handle, status: "pending", requestedAt: now(), decidedAt: null }]);
+    const known = this.#db.prepare("SELECT status FROM topic_accounts WHERE topic_id = ? AND handle = ?").get(group, handle);
+    if (known) return known.status as Status;
+    const waiting = this.#db.prepare("SELECT count(*) AS n FROM topic_accounts WHERE topic_id = ? AND status = 'pending'").get(group);
+    if (Number(waiting!.n) >= MAX_PENDING) return "full";
+    this.#db.prepare("INSERT INTO topic_accounts VALUES (?, ?, 'pending', ?, NULL)").run(group, handle, now());
     return "pending";
   }
 
   /** False if nobody asked for that account. */
   decide(group: string, handle: string, status: Exclude<Status, "pending">): boolean {
-    const known = this.#find(group, handle);
-    if (!known) return false;
-    this.#save(this.#all.map((a) => (a === known ? { ...a, status, decidedAt: now() } : a)));
-    return true;
-  }
-
-  #find(group: string, handle: string) {
-    return this.#all.find((a) => a.group === group && a.handle.toLowerCase() === handle.toLowerCase());
-  }
-
-  #save(all: AccountRequest[]) {
-    writeJsonFile(this.#file, all);
-    this.#all = all;
+    const { changes } = this.#db
+      .prepare("UPDATE topic_accounts SET status = ?, decided_at = ? WHERE topic_id = ? AND handle = ?")
+      .run(status, now(), group, handle);
+    return changes > 0;
   }
 }
 

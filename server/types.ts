@@ -16,8 +16,10 @@ export interface Item {
   sample: boolean;
 }
 
+export type NewsSource = { type: "rss"; name: string; url: string; lang: string };
+
 export type SourceConfig =
-  | { type: "rss"; name: string; url: string; lang: string }
+  | NewsSource
   | { type: "samples"; name: string; file: string };
 
 export interface Group {
